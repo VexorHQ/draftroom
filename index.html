@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Draftroom — Fearless Draft Organizer</title>
+<style>
+:root{--ink:#0d1526;--panel:#14213d;--panel2:#1b2c4f;--line:#2b3f66;--text:#eef3fb;--mut:#9db2d4;--blue:#2f7fe0;--red:#e0483e;--gold:#f2b33d;--ok:#3ecf8e}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:var(--text);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 20px;border-bottom:3px solid var(--gold);background:linear-gradient(90deg,#10203f,#0d1526)}
+h1{margin:0;font-size:26px;letter-spacing:.5px}h1 span{color:var(--gold)}
+.sub{color:var(--mut);font-size:13px}
+.controls{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+button,select,input,textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit}
+button{cursor:pointer}button:hover{border-color:var(--gold)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.primary{background:var(--gold);color:#1a1205;font-weight:700;border-color:var(--gold)}
+main{display:grid;grid-template-columns:1fr 340px 1fr;gap:14px;padding:16px 20px;max-width:1500px;margin:auto}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+.team{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.team.blue{border-top:5px solid var(--blue)}.team.red{border-top:5px solid var(--red)}
+.team h2{margin:0 0 4px;font-size:19px}.team input.name{width:100%;font-weight:700;font-size:17px;margin-bottom:10px}
+.slot{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px dashed var(--line);border-radius:10px;padding:9px 12px;margin:7px 0;min-height:48px}
+.slot.filled{border-style:solid}.slot.turn{border-color:var(--gold);box-shadow:0 0 0 2px #f2b33d55}
+.role{font-size:11px;font-weight:800;letter-spacing:1px;color:var(--mut);width:52px}
+.champ{font-weight:700;font-size:16px}.empty{color:var(--mut)}
+.bans{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.ban{background:#2a1620;border:1px solid #6e2b33;color:#ffb4ac;border-radius:8px;padding:5px 9px;font-size:13px;text-decoration:line-through}
+.ban.emptyb{background:transparent;border-style:dashed;color:var(--mut);text-decoration:none}
+.center{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.turnbar{text-align:center;font-weight:800;font-size:17px;padding:10px;border-radius:10px;background:var(--panel2);margin-bottom:12px}
+.turnbar.b{color:#8fc2ff}.turnbar.r{color:#ff9d94}
+#search{width:100%;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px;max-height:430px;overflow:auto}
+.cbtn{padding:9px 6px;font-size:13px;text-align:center}
+.cbtn small{display:block;color:var(--mut);font-size:10px;letter-spacing:.5px}
+.cbtn:disabled{opacity:.32;cursor:not-allowed;text-decoration:line-through}
+.cbtn.fearless{border-color:var(--gold)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+section.wide{max-width:1500px;margin:0 auto 16px;padding:0 20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left}
+textarea{width:100%;min-height:70px}
+.tag{display:inline-block;background:#22345c;border-radius:20px;padding:2px 10px;margin:2px;font-size:12px}
+.series{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gbtn.on{background:var(--gold);color:#1a1205;font-weight:800}
+footer{color:var(--mut);text-align:center;padding:18px;font-size:13px}
+</style></head><body>
+<header>
+<div><h1>DRAFT<span>ROOM</span></h1><div class="sub">Fearless Draft organizer for League of Legends coaches — plan the whole series, not just game one.</div></div>
+<div class="controls">
+<label>Series <select id="fmt"><option value="3">Best of 3</option><option value="5" selected>Best of 5</option><option value="1">Single game</option></select></label>
+<label><input type="checkbox" id="fearless" checked> Fearless mode</label>
+<button id="undo">Undo step</button><button id="reset">Reset game</button>
+<button class="primary" id="export">Export series summary</button>
+</div></header>
+
+<section class="wide" style="margin-top:16px"><div class="card series">
+<strong>Series games:</strong><span id="games"></span>
+<span class="sub" id="fearNote"></span>
+</div></section>
+
+<main>
+<div class="team blue"><input class="name" id="nameB" value="Cloud9" aria-label="Blue team name">
+<div id="picksB"></div><strong>Bans</strong><div class="bans" id="bansB"></div></div>
+
+<div class="center">
+<div class="turnbar" id="turn"></div>
+<input id="search" placeholder="Search champion or role… (e.g. Ahri, jungle)" aria-label="Search champions">
+<div class="grid" id="grid"></div>
+<div class="row"><button id="sample">Load sample series</button><button id="clearSeries">Clear whole series</button></div>
+<p class="sub">Official order: ban phase 1 (3 each), pick phase 1, ban phase 2 (2 each), pick phase 2. In Fearless mode, champions picked in earlier games are locked for both teams (gold outline).</p>
+</div>
+
+<div class="team red"><input class="name" id="nameR" value="Opponent" aria-label="Red team name">
+<div id="picksR"></div><strong>Bans</strong><div class="bans" id="bansR"></div></div>
+</main>
+
+<section class="wide"><div class="card">
+<h2 style="margin-top:0">Player pools &amp; comfort picks</h2>
+<table id="pool"><thead><tr><th>Team</th><th>Role</th><th>Player</th><th>Comfort picks</th><th>Still available</th></tr></thead><tbody></tbody></table>
+<h3>Matchup notes</h3>
+<textarea id="notes" placeholder="e.g. If they first-pick Azir, answer with Sylas and ban Vi in phase 2…"></textarea>
+</div></section>
+<footer>Draftroom — built for the Cloud9 × JetBrains Sky's The Limit hackathon. Sample data only; not affiliated with Riot Games.</footer>
+
+<script>
+const CHAMPS=[["Aatrox","Top"],["Ahri","Mid"],["Akali","Mid"],["Alistar","Support"],["Ambessa","Top"],["Annie","Mid"],["Aphelios","ADC"],["Ashe","ADC"],["Aurora","Mid"],["Azir","Mid"],["Bard","Support"],["Blitzcrank","Support"],["Brand","Support"],["Braum","Support"],["Caitlyn","ADC"],["Camille","Top"],["Corki","Mid"],["Darius","Top"],["Diana","Jungle"],["Draven","ADC"],["Ezreal","ADC"],["Fiora","Top"],["Galio","Mid"],["Gnar","Top"],["Graves","Jungle"],["Gwen","Top"],["Hecarim","Jungle"],["Irelia","Top"],["Janna","Support"],["Jarvan IV","Jungle"],["Jax","Top"],["Jayce","Top"],["Jhin","ADC"],["Jinx","ADC"],["K'Sante","Top"],["Kai'Sa","ADC"],["Kalista","ADC"],["Karma","Support"],["Karthus","Jungle"],["Kassadin","Mid"],["Katarina","Mid"],["Kayn","Jungle"],["Kennen","Top"],["Kha'Zix","Jungle"],["Kindred","Jungle"],["Kled","Top"],["Kog'Maw","ADC"],["LeBlanc","Mid"],["Lee Sin","Jungle"],["Leona","Support"],["Lillia","Jungle"],["Lissandra","Mid"],["Lucian","ADC"],["Lulu","Support"],["Lux","Support"],["Maokai","Jungle"],["Miss Fortune","ADC"],["Mordekaiser","Top"],["Morgana","Support"],["Naafiri","Jungle"],["Nami","Support"],["Nautilus","Support"],["Neeko","Mid"],["Nidalee","Jungle"],["Nilah","ADC"],["Nocturne","Jungle"],["Orianna","Mid"],["Ornn","Top"],["Pantheon","Support"],["Poppy","Jungle"],["Rakan","Support"],["Rek'Sai","Jungle"],["Rell","Support"],["Renata Glasc","Support"],["Renekton","Top"],["Riven","Top"],["Rumble","Top"],["Ryze","Mid"],["Samira","ADC"],["Sejuani","Jungle"],["Senna","ADC"],["Seraphine","Support"],["Sett","Top"],["Shen","Top"],["Shyvana","Jungle"],["Singed","Top"],["Sion","Top"],["Sivir","ADC"],["Skarner","Jungle"],["Smolder","ADC"],["Sona","Support"],["Soraka","Support"],["Sylas","Mid"],["Syndra","Mid"],["Taliyah","Mid"],["Talon","Mid"],["Taric","Support"],["Thresh","Support"],["Tristana","ADC"],["Trundle","Jungle"],["Twisted Fate","Mid"],["Twitch","ADC"],["Udyr","Jungle"],["Urgot","Top"],["Varus","ADC"],["Vayne","ADC"],["Veigar","Mid"],["Vel'Koz","Support"],["Vi","Jungle"],["Viego","Jungle"],["Viktor","Mid"],["Vladimir","Mid"],["Volibear","Jungle"],["Warwick","Jungle"],["Wukong","Jungle"],["Xayah","ADC"],["Xerath","Mid"],["Xin Zhao","Jungle"],["Yasuo","Mid"],["Yone","Mid"],["Yorick","Top"],["Yuumi","Support"],["Zac","Jungle"],["Zed","Mid"],["Zeri","ADC"],["Ziggs","Mid"],["Zilean","Support"],["Zoe","Mid"],["Zyra","Support"]];
+const ROLES=["Top","Jungle","Mid","ADC","Support"];
+// official draft order: [team, type] B=blue R=red
+const ORDER=[["B","ban"],["R","ban"],["B","ban"],["R","ban"],["B","ban"],["R","ban"],
+["B","pick"],["R","pick"],["R","pick"],["B","pick"],["B","pick"],["R","pick"],
+["R","ban"],["B","ban"],["R","ban"],["B","ban"],
+["R","pick"],["B","pick"],["B","pick"],["R","pick"]];
+const POOL=[["B","Top","Thanatos",["Aatrox","K'Sante","Renekton"]],["B","Jungle","Blaber",["Sejuani","Vi","Xin Zhao"]],["B","Mid","Loki",["Ahri","Azir","Sylas"]],["B","ADC","Zven",["Ashe","Varus","Kai'Sa"]],["B","Support","Vulcan",["Rakan","Nautilus","Braum"]],
+["R","Top","—",["Jax","Camille","Gnar"]],["R","Jungle","—",["Lee Sin","Vi","Sejuani"]],["R","Mid","—",["Orianna","Azir","Ahri"]],["R","ADC","—",["Caitlyn","Jinx","Ashe"]],["R","Support","—",["Thresh","Lulu","Rakan"]]];
+let fmt=5,game=0,games=[blank()];
+function blank(){return{steps:[]};}
+const $=id=>document.getElementById(id);
+function fearlessLocked(){const s=new Set();if(!$("fearless").checked)return s;
+ games.forEach((g,i)=>{if(i!==game)g.steps.forEach((st,j)=>{if(ORDER[j][1]==="pick")s.add(st);});});return s;}
+function used(){return new Set(games[game].steps);}
+function render(){
+ const steps=games[game].steps,idx=steps.length,locked=fearlessLocked(),u=used();
+ $("games").innerHTML="";for(let i=0;i<fmt;i++){const b=document.createElement("button");b.className="gbtn"+(i===game?" on":"");b.textContent="Game "+(i+1)+(games[i]&&games[i].steps.length?" ("+games[i].steps.length+"/20)":"");b.onclick=()=>{game=i;if(!games[i])games[i]=blank();render();};$("games").appendChild(b);}
+ $("fearNote").textContent=$("fearless").checked?locked.size+" champions fearless-locked from other games in this series.":"Fearless mode off.";
+ const tb=$("turn");
+ if(idx>=20){tb.textContent="Draft complete — export the summary or move to the next game.";tb.className="turnbar";}
+ else{const[t,ty]=ORDER[idx];tb.className="turnbar "+t.toLowerCase();
+  tb.textContent=(t==="B"?$("nameB").value:$("nameR").value)+" to "+ty+"  ·  step "+(idx+1)+" of 20";}
+ for(const side of["B","R"]){
+  const picks=steps.filter((s,j)=>ORDER[j][0]===side&&ORDER[j][1]==="pick");
+  const bans=steps.filter((s,j)=>ORDER[j][0]===side&&ORDER[j][1]==="ban");
+  const nextPick=idx<20&&ORDER[idx][0]===side&&ORDER[idx][1]==="pick";
+  $("picks"+side).innerHTML=ROLES.map((r,i)=>`<div class="slot ${picks[i]?"filled":""} ${nextPick&&i===picks.length?"turn":""}"><span class="role">${r.toUpperCase()}</span>${picks[i]?`<span class="champ">${picks[i]}</span>`:`<span class="empty">awaiting pick</span>`}</div>`).join("");
+  $("bans"+side).innerHTML=[0,1,2,3,4].map(i=>bans[i]?`<span class="ban">${bans[i]}</span>`:`<span class="ban emptyb">ban ${i+1}</span>`).join("");
+ }
+ const q=$("search").value.toLowerCase();
+ $("grid").innerHTML="";
+ CHAMPS.filter(([n,r])=>n.toLowerCase().includes(q)||r.toLowerCase().includes(q)).forEach(([n,r])=>{
+  const b=document.createElement("button");b.className="cbtn"+(locked.has(n)?" fearless":"");
+  b.innerHTML=n+"<small>"+r+(locked.has(n)?" · fearless":"")+"</small>";
+  b.disabled=u.has(n)||locked.has(n)||idx>=20;
+  b.onclick=()=>{games[game].steps.push(n);render();};
+  $("grid").appendChild(b);});
+ document.querySelector("#pool tbody").innerHTML=POOL.map(([t,r,p,c])=>{
+  const avail=c.filter(x=>!u.has(x)&&!locked.has(x));
+  return`<tr><td>${t==="B"?$("nameB").value:$("nameR").value}</td><td>${r}</td><td>${p}</td><td>${c.map(x=>`<span class="tag">${x}</span>`).join("")}</td><td>${avail.length?avail.join(", "):"<b style='color:var(--red)'>pool exhausted</b>"}</td></tr>`;}).join("");
+}
+$("search").oninput=render;$("fearless").onchange=render;
+$("nameB").oninput=render;$("nameR").oninput=render;
+$("fmt").onchange=e=>{fmt=+e.target.value;game=0;games=Array.from({length:fmt},blank);render();};
+$("undo").onclick=()=>{games[game].steps.pop();render();};
+$("reset").onclick=()=>{games[game]=blank();render();};
+$("clearSeries").onclick=()=>{games=Array.from({length:fmt},blank);game=0;render();};
+$("sample").onclick=()=>{
+ games=Array.from({length:fmt},blank);
+ games[0].steps=["Azir","Vi","Ashe","Sejuani","Rakan","Nautilus","Ahri","Orianna","Lee Sin","K'Sante","Kai'Sa","Caitlyn","Braum","Jax","Thresh","Aatrox","Lulu","Xin Zhao","Varus","Jinx"];
+ if(fmt>1)games[1].steps=["Sylas","Sejuani","Varus"];
+ game=fmt>1?1:0;render();};
+$("export").onclick=()=>{
+ let out="DRAFTROOM SERIES SUMMARY\n"+$("nameB").value+" vs "+$("nameR").value+" · Best of "+fmt+($("fearless").checked?" · Fearless":"")+"\n";
+ games.forEach((g,i)=>{if(!g.steps.length)return;
+  const pk=s=>g.steps.filter((x,j)=>ORDER[j][0]===s&&ORDER[j][1]==="pick").join(", ")||"—";
+  const bn=s=>g.steps.filter((x,j)=>ORDER[j][0]===s&&ORDER[j][1]==="ban").join(", ")||"—";
+  out+=`\nGame ${i+1}\n ${$("nameB").value} picks: ${pk("B")}\n ${$("nameB").value} bans: ${bn("B")}\n ${$("nameR").value} picks: ${pk("R")}\n ${$("nameR").value} bans: ${bn("R")}\n`;});
+ if($("notes").value)out+="\nNotes: "+$("notes").value+"\n";
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([out],{type:"text/plain"}));a.download="draftroom-series.txt";a.click();};
+games=Array.from({length:fmt},blank);render();
+</script></body></html>
