@@ -20,3 +20,26 @@ No build step, no dependencies.
 Junie CLI (JetBrains) is installed in the build environment and this repo
 ships `.junie/guidelines.md`. See `AI_SHOWCASE.md` for an honest account of
 the workflow, including what still needs the trial-code activation.
+
+## Series tools
+- Editable player pools (player name + comma-separated comfort picks,
+  validated against the champion list, persisted locally).
+- Per-game side swap (blue/red assignment), game winner + series score,
+  and matchup notes per game — all included in the exported summary.
+- Fearless lock is symmetric across the series: a champion picked in any
+  other game cannot be picked here, so editing an earlier game cannot
+  create a violation later. Existing violations (e.g. drafted with
+  Fearless off) are flagged in a warning banner and in the export.
+- Shrinking the format (Bo5 -> Bo3) hides games without deleting them;
+  expanding restores them. Reset/clear/sample ask for confirmation,
+  undo has redo, and keyboard focus returns to champion search after
+  each pick.
+
+## Tests
+`PYTHONNOUSERSITE=0 python3 tests/test_draftroom.py` — Playwright
+regression suite (18 checks: fearless invariant, format truncation,
+confirmations, focus/live region, editable pool, side swap, score,
+per-game notes, mobile overflow) that also refreshes the QA screenshots.
+
+Demo video: `draftroom-demo-v2.mp4` (66.5 s, captioned narration,
+Fearless Bo3 walkthrough). Not yet uploaded.

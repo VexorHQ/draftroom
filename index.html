@@ -41,14 +41,14 @@ textarea{width:100%;min-height:70px}
 .tag{display:inline-block;background:#22345c;border-radius:20px;padding:2px 10px;margin:2px;font-size:12px}
 .series{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .gbtn.on{background:var(--gold);color:#1a1205;font-weight:800}
-footer{color:var(--mut);text-align:center;padding:18px;font-size:13px}
+.warn{flex-basis:100%;background:#3a2410;border:1px solid var(--gold);color:#ffd98a;border-radius:10px;padding:9px 12px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.sidelab{font-size:11px;font-weight:800;letter-spacing:1.5px;color:var(--mut);margin-bottom:6px}#pool input{width:100%;padding:5px 7px;font-size:13px}footer{color:var(--mut);text-align:center;padding:18px;font-size:13px}
 .progress{height:8px;background:#0a1120;border-radius:99px;overflow:hidden;margin:-4px 0 12px}
 .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--gold),var(--red));transition:width .25s}
 .tablewrap{overflow-x:auto}
 @media(max-width:640px){main,section.wide{padding-left:12px;padding-right:12px}header{padding:12px}.controls{margin-left:0}h1{font-size:22px}
 table{table-layout:fixed;font-size:11.5px}td,th{padding:6px 3px;overflow-wrap:break-word;vertical-align:top}
 #pool th:nth-child(1){width:20%}#pool th:nth-child(2){width:16%}#pool th:nth-child(3){width:18%}#pool th:nth-child(4){width:26%}#pool th:nth-child(5){width:20%}
-.tag{padding:1px 6px;margin:1px;font-size:11px}}
+.tag{padding:1px 6px;margin:1px;font-size:11px}#pool input{font-size:11px;padding:4px 3px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header>
@@ -56,35 +56,35 @@ table{table-layout:fixed;font-size:11.5px}td,th{padding:6px 3px;overflow-wrap:br
 <div class="controls">
 <label>Series <select id="fmt"><option value="3">Best of 3</option><option value="5" selected>Best of 5</option><option value="1">Single game</option></select></label>
 <label><input type="checkbox" id="fearless" checked> Fearless mode</label>
-<button id="undo">Undo step</button><button id="reset">Reset game</button>
+<button id="undo">Undo step</button><button id="redo">Redo</button><button id="reset">Reset game</button>
 <button id="copy">Copy summary</button><button class="primary" id="export">Export series summary</button>
 </div></header>
 
 <section class="wide" style="margin-top:16px"><div class="card series">
 <strong>Series games:</strong><span id="games"></span>
-<span class="sub" id="fearNote"></span>
+<span class="sub" id="fearNote"></span><span id="score" aria-label="Series score"></span><label>Game winner <select id="winner"><option value="">— not played —</option><option value="B"></option><option value="R"></option></select></label><button id="swap">Swap sides this game</button><div id="warn" class="warn" role="alert" hidden></div>
 </div></section>
 
 <main>
-<div class="team blue"><input class="name" id="nameB" value="Cloud9" aria-label="Blue team name">
+<div class="team blue"><div class="sidelab" id="sideB">BLUE SIDE</div><input class="name" id="nameB" value="Cloud9" aria-label="Blue team name">
 <div id="picksB"></div><strong>Bans</strong><div class="bans" id="bansB"></div></div>
 
 <div class="center">
-<div class="turnbar" id="turn" aria-live="polite"></div><div class="progress" aria-hidden="true"><i id="prog" style="width:0%"></i></div>
+<div class="turnbar" id="turn"></div><div class="sr" id="live" aria-live="polite"></div><div class="progress" aria-hidden="true"><i id="prog" style="width:0%"></i></div>
 <input id="search" placeholder="Search champion or role… (e.g. Ahri, jungle)" aria-label="Search champions">
 <div class="grid" id="grid"></div>
 <div class="row"><button id="sample">Load sample series</button><button id="clearSeries">Clear whole series</button></div>
 <p class="sub">Official order: ban phase 1 (3 each), pick phase 1, ban phase 2 (2 each), pick phase 2. In Fearless mode, champions picked in earlier games are locked for both teams (gold outline).</p>
 </div>
 
-<div class="team red"><input class="name" id="nameR" value="Opponent" aria-label="Red team name">
+<div class="team red"><div class="sidelab" id="sideR">RED SIDE</div><input class="name" id="nameR" value="Opponent" aria-label="Red team name">
 <div id="picksR"></div><strong>Bans</strong><div class="bans" id="bansR"></div></div>
 </main>
 
 <section class="wide"><div class="card">
 <h2 style="margin-top:0">Player pools &amp; comfort picks</h2>
 <div class="tablewrap"><table id="pool"><thead><tr><th>Team</th><th>Role</th><th>Player</th><th>Comfort picks</th><th>Still available</th></tr></thead><tbody></tbody></table></div>
-<h3>Matchup notes</h3>
+<h3 id="notesTitle">Matchup notes</h3>
 <textarea id="notes" placeholder="e.g. If they first-pick Azir, answer with Sylas and ban Vi in phase 2…"></textarea>
 </div></section>
 <footer>Draftroom — built for the Cloud9 × JetBrains Sky's The Limit hackathon. Sample data only; not affiliated with Riot Games.</footer>
@@ -99,38 +99,75 @@ const ORDER=[["B","ban"],["R","ban"],["B","ban"],["R","ban"],["B","ban"],["R","b
 ["R","pick"],["B","pick"],["B","pick"],["R","pick"]];
 const POOL=[["B","Top","Thanatos",["Aatrox","K'Sante","Renekton"]],["B","Jungle","Blaber",["Sejuani","Vi","Xin Zhao"]],["B","Mid","Loki",["Ahri","Azir","Sylas"]],["B","ADC","Zven",["Ashe","Varus","Kai'Sa"]],["B","Support","Vulcan",["Rakan","Nautilus","Braum"]],
 ["R","Top","—",["Jax","Camille","Gnar"]],["R","Jungle","—",["Lee Sin","Vi","Sejuani"]],["R","Mid","—",["Orianna","Azir","Ahri"]],["R","ADC","—",["Caitlyn","Jinx","Ashe"]],["R","Support","—",["Thresh","Lulu","Rakan"]]];
-let fmt=5,game=0,games=[blank()];
-function blank(){return{steps:[]};}
+let fmt=5,game=0,games=[],pool=JSON.parse(JSON.stringify(POOL)),redoStack=[];
+let teamB="Cloud9",teamR="Opponent";
+function blank(){return{steps:[],notes:"",winner:"",swapped:false};}
+games=Array.from({length:5},blank);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CHAMP_SET=new Set(CHAMPS.map(c=>c[0]));
+const picksOf=g=>g.steps.filter((st,j)=>ORDER[j][1]==="pick");
+// Fearless lock is symmetric: a champion picked in ANY other game of the
+// series cannot be picked here, so editing an earlier game can never create
+// a violation in a later one (and vice versa).
 function fearlessLocked(){const s=new Set();if(!$("fearless").checked)return s;
- games.forEach((g,i)=>{if(i<game)g.steps.forEach((st,j)=>{if(ORDER[j][1]==="pick")s.add(st);});});return s;}
+ games.forEach((g,i)=>{if(i!==game&&i<fmt)picksOf(g).forEach(c=>s.add(c));});return s;}
+function violations(){if(!$("fearless").checked)return[];const seen=new Map(),out=[];
+ for(let i=0;i<fmt;i++)for(const c of picksOf(games[i])){
+  if(seen.has(c))out.push(c+" picked in game "+(seen.get(c)+1)+" and game "+(i+1));
+  else seen.set(c,i);}
+ return out;}
 function used(){return new Set(games[game].steps);}
-function save(){try{localStorage.setItem("draftroom",JSON.stringify({fmt,game,games,fearless:$("fearless").checked,nameB:$("nameB").value,nameR:$("nameR").value,notes:$("notes").value}));}catch(e){}}
+function nameFor(side){const sw=games[game].swapped;
+ return (side==="B")!==sw?teamB:teamR;}
+function announce(msg){$("live").textContent=msg;}
+function save(){try{localStorage.setItem("draftroom",JSON.stringify({fmt,game,games,fearless:$("fearless").checked,teamB,teamR,pool}));}catch(e){}}
 function cleanSteps(steps){const seen=new Set(),out=[];
  if(!Array.isArray(steps))return out;
  for(const st of steps){if(out.length>=20)break;
   if(typeof st==="string"&&CHAMP_SET.has(st)&&!seen.has(st)){seen.add(st);out.push(st);}}
  return out;}
+function cleanGame(g,legacyNotes){const b=blank();if(!g||typeof g!=="object")return b;
+ b.steps=cleanSteps(g.steps);
+ b.notes=typeof g.notes==="string"?g.notes.slice(0,5000):(legacyNotes||"");
+ b.winner=["B","R"].includes(g.winner)?g.winner:"";
+ b.swapped=g.swapped===true;return b;}
 function load(){try{const d=JSON.parse(localStorage.getItem("draftroom"));
  if(!d||typeof d!=="object")return;
  fmt=[1,3,5].includes(d.fmt)?d.fmt:5;
- games=Array.from({length:fmt},(_,i)=>({steps:cleanSteps(Array.isArray(d.games)&&d.games[i]&&d.games[i].steps)}));
+ // Always keep all 5 game slots: shrinking the format hides games, it
+ // never deletes them, so Bo5 -> Bo3 -> Bo5 restores games 4-5 intact.
+ games=Array.from({length:5},(_,i)=>cleanGame(Array.isArray(d.games)&&d.games[i],
+   i===0&&typeof d.notes==="string"?d.notes.slice(0,5000):""));
  game=Number.isInteger(d.game)?Math.min(Math.max(d.game,0),fmt-1):0;
  $("fmt").value=fmt;$("fearless").checked=d.fearless!==false;
- $("nameB").value=typeof d.nameB==="string"&&d.nameB?d.nameB.slice(0,60):"Cloud9";
- $("nameR").value=typeof d.nameR==="string"&&d.nameR?d.nameR.slice(0,60):"Opponent";
- $("notes").value=typeof d.notes==="string"?d.notes.slice(0,5000):"";}catch(e){}}
+ teamB=typeof(d.teamB||d.nameB)==="string"&&(d.teamB||d.nameB)?(d.teamB||d.nameB).slice(0,60):"Cloud9";
+ teamR=typeof(d.teamR||d.nameR)==="string"&&(d.teamR||d.nameR)?(d.teamR||d.nameR).slice(0,60):"Opponent";
+ if(Array.isArray(d.pool)&&d.pool.length===POOL.length)
+  pool=POOL.map((row,i)=>{const r=d.pool[i];
+   const player=Array.isArray(r)&&typeof r[2]==="string"?r[2].slice(0,40):row[2];
+   const comfort=Array.isArray(r)&&Array.isArray(r[3])?r[3].filter(c=>CHAMP_SET.has(c)).slice(0,5):row[3];
+   return[row[0],row[1],player,comfort.length?comfort:row[3]];});
+ }catch(e){}}
 function render(){
- const steps=games[game].steps,idx=steps.length,locked=fearlessLocked(),u=used();
- $("games").innerHTML="";for(let i=0;i<fmt;i++){const b=document.createElement("button");b.className="gbtn"+(i===game?" on":"");b.textContent="Game "+(i+1)+(games[i]&&games[i].steps.length?" ("+games[i].steps.length+"/20)":"");b.onclick=()=>{game=i;if(!games[i])games[i]=blank();render();};$("games").appendChild(b);}
- $("fearNote").textContent=$("fearless").checked?locked.size+" champions fearless-locked from earlier games in this series.":"Fearless mode off.";
- $("prog").style.width=(idx/20*100)+"%"; save();
+ const steps=games[game].steps,idx=steps.length,locked=fearlessLocked(),u=used(),viol=violations();
+ $("games").innerHTML="";for(let i=0;i<fmt;i++){const b=document.createElement("button");b.className="gbtn"+(i===game?" on":"");b.textContent="Game "+(i+1)+(games[i].steps.length?" ("+games[i].steps.length+"/20)":"")+(games[i].winner?" · "+(games[i].winner==="B"?teamB:teamR)+" won":"");b.onclick=()=>{game=i;redoStack=[];render();announce("Game "+(i+1)+", "+games[i].steps.length+" of 20 steps done.");};$("games").appendChild(b);}
+ $("fearNote").textContent=$("fearless").checked?locked.size+" champions fearless-locked from other games in this series.":"Fearless mode off.";
+ const wb=games.slice(0,fmt).filter(g=>g.winner==="B").length,wr=games.slice(0,fmt).filter(g=>g.winner==="R").length;
+ $("score").textContent="Series score: "+teamB+" "+wb+" – "+wr+" "+teamR;
+ const wsel=$("winner");wsel.options[1].textContent=teamB+" won";wsel.options[2].textContent=teamR+" won";wsel.value=games[game].winner;
+ const warn=$("warn");
+ if(viol.length){warn.hidden=false;warn.textContent="Fearless violation: "+viol.join("; ")+". Undo the repeat pick to fix it.";}
+ else warn.hidden=true;
+ $("prog").style.width=(idx/20*100)+"%";
+ $("nameB").value=nameFor("B");$("nameR").value=nameFor("R");
+ $("notesTitle").textContent="Matchup notes — Game "+(game+1);
+ if(document.activeElement!==$("notes"))$("notes").value=games[game].notes;
+ save();
  const tb=$("turn");
  if(idx>=20){tb.textContent="Draft complete — export the summary or move to the next game.";tb.className="turnbar";}
  else{const[t,ty]=ORDER[idx];tb.className="turnbar "+t.toLowerCase();
-  tb.textContent=(t==="B"?$("nameB").value:$("nameR").value)+" to "+ty+"  ·  step "+(idx+1)+" of 20";}
+  tb.textContent=nameFor(t)+" to "+ty+"  ·  step "+(idx+1)+" of 20";}
  for(const side of["B","R"]){
   const picks=steps.filter((s,j)=>ORDER[j][0]===side&&ORDER[j][1]==="pick");
   const bans=steps.filter((s,j)=>ORDER[j][0]===side&&ORDER[j][1]==="ban");
@@ -144,34 +181,71 @@ function render(){
   const b=document.createElement("button");b.className="cbtn"+(locked.has(n)?" fearless":"");
   b.innerHTML=esc(n)+"<small>"+esc(r)+(locked.has(n)?" · fearless":"")+"</small>";
   b.disabled=u.has(n)||locked.has(n)||idx>=20;
-  b.onclick=()=>{games[game].steps.push(n);render();};
+  b.onclick=()=>{games[game].steps.push(n);redoStack=[];render();
+   announce(n+" locked in. "+$("turn").textContent);
+   $("search").focus();$("search").select();};
   $("grid").appendChild(b);});
- document.querySelector("#pool tbody").innerHTML=POOL.map(([t,r,p,c])=>{
+ document.querySelector("#pool tbody").innerHTML=pool.map(([t,r,p,c],i)=>{
   const avail=c.filter(x=>!u.has(x)&&!locked.has(x));
-  return`<tr><td>${esc(t==="B"?$("nameB").value:$("nameR").value)}</td><td>${esc(r)}</td><td>${esc(p)}</td><td>${c.map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</td><td>${avail.length?esc(avail.join(", ")):"<b style='color:var(--red)'>pool exhausted</b>"}</td></tr>`;}).join("");
+  return`<tr><td>${esc(t==="B"?teamB:teamR)}</td><td>${esc(r)}</td>`+
+  `<td><input data-pool-player="${i}" value="${esc(p)}" aria-label="Player name, ${esc(r)}"></td>`+
+  `<td><input data-pool-comfort="${i}" value="${esc(c.join(", "))}" aria-label="Comfort picks, ${esc(r)}, comma separated"></td>`+
+  `<td>${avail.length?esc(avail.join(", ")):"<b style='color:var(--red)'>pool exhausted</b>"}</td></tr>`;}).join("");
+ document.querySelectorAll("[data-pool-player]").forEach(inp=>inp.onchange=()=>{
+  pool[+inp.dataset.poolPlayer][2]=inp.value.slice(0,40)||"—";render();});
+ document.querySelectorAll("[data-pool-comfort]").forEach(inp=>inp.onchange=()=>{
+  const champs=inp.value.split(",").map(x=>x.trim()).filter(x=>CHAMP_SET.has(x)).slice(0,5);
+  if(champs.length)pool[+inp.dataset.poolComfort][3]=champs;render();});
 }
-$("notes").oninput=save;$("search").oninput=render;$("fearless").onchange=render;
-$("nameB").oninput=render;$("nameR").oninput=render;
-$("fmt").onchange=e=>{fmt=+e.target.value;
- games=Array.from({length:fmt},(_,i)=>games[i]||blank());
- game=Math.min(game,fmt-1);render();};
-$("undo").onclick=()=>{games[game].steps.pop();render();};
-$("reset").onclick=()=>{games[game]=blank();render();};
-$("clearSeries").onclick=()=>{games=Array.from({length:fmt},blank);game=0;render();};
+$("notes").oninput=e=>{games[game].notes=e.target.value;save();};
+$("search").oninput=render;
+$("fearless").onchange=e=>{
+ if(e.target.checked){const v=violations();
+  if(v.length&&!confirm("Turning Fearless on reveals violations:\n"+v.join("\n")+"\nKeep Fearless on and fix them by undoing the repeat picks?")){
+   e.target.checked=false;}}
+ render();};
+function nameInput(side){return e=>{const v=e.target.value.slice(0,60);
+ if((side==="B")!==games[game].swapped)teamB=v;else teamR=v;
+ // Update dependent labels without a full render, so typing keeps focus
+ // and the live region stays quiet.
+ $("score").textContent="Series score: "+teamB+" "+games.slice(0,fmt).filter(g=>g.winner==="B").length+" – "+games.slice(0,fmt).filter(g=>g.winner==="R").length+" "+teamR;
+ const idx=games[game].steps.length;
+ if(idx<20)$("turn").textContent=nameFor(ORDER[idx][0])+" to "+ORDER[idx][1]+"  ·  step "+(idx+1)+" of 20";
+ save();};}
+$("nameB").oninput=nameInput("B");$("nameR").oninput=nameInput("R");
+$("nameB").onchange=render;$("nameR").onchange=render;
+$("fmt").onchange=e=>{fmt=+e.target.value;game=Math.min(game,fmt-1);redoStack=[];render();};
+$("winner").onchange=e=>{games[game].winner=e.target.value;render();};
+$("swap").onclick=()=>{games[game].swapped=!games[game].swapped;render();
+ announce("Sides swapped for game "+(game+1)+". Blue: "+nameFor("B")+", red: "+nameFor("R")+".");};
+$("undo").onclick=()=>{const s=games[game].steps.pop();if(s)redoStack.push(s);render();
+ if(s)announce("Undid "+s+". "+$("turn").textContent);};
+$("redo").onclick=()=>{const s=redoStack.pop();
+ if(s&&games[game].steps.length<20&&!used().has(s)&&!fearlessLocked().has(s))games[game].steps.push(s);
+ render();};
+$("reset").onclick=()=>{if(games[game].steps.length&&!confirm("Reset game "+(game+1)+"? Its draft, notes and winner will be cleared."))return;
+ games[game]=blank();redoStack=[];render();};
+$("clearSeries").onclick=()=>{if(games.some(g=>g.steps.length)&&!confirm("Clear the whole series? All games, notes and winners will be cleared."))return;
+ games=Array.from({length:5},blank);game=0;redoStack=[];render();};
 $("sample").onclick=()=>{
- games=Array.from({length:fmt},blank);
+ if(games.some(g=>g.steps.length)&&!confirm("Load the sample series? It replaces the current series."))return;
+ games=Array.from({length:5},blank);
  games[0].steps=["Azir","Vi","Ashe","Sejuani","Rakan","Nautilus","Ahri","Orianna","Lee Sin","K'Sante","Kai'Sa","Caitlyn","Braum","Jax","Thresh","Aatrox","Lulu","Xin Zhao","Varus","Jinx"];
- if(fmt>1)games[1].steps=["Sylas","Sejuani","Renekton"];
- game=fmt>1?1:0;render();};
+ games[0].winner="B";games[0].notes="Sample: blue answered Azir ban with Ahri, saved Varus for last pick.";
+ if(fmt>1){games[1].steps=["Sylas","Sejuani","Renekton"];games[1].swapped=true;}
+ game=fmt>1?1:0;redoStack=[];render();};
 function buildSummary(){
- let out="DRAFTROOM SERIES SUMMARY\n"+$("nameB").value+" vs "+$("nameR").value+" · Best of "+fmt+($("fearless").checked?" · Fearless":"")+"\n";
- games.forEach((g,i)=>{if(!g.steps.length)return;
+ let out="DRAFTROOM SERIES SUMMARY\n"+teamB+" vs "+teamR+" · Best of "+fmt+($("fearless").checked?" · Fearless":"")+"\n";
+ out+="Series score: "+teamB+" "+games.slice(0,fmt).filter(g=>g.winner==="B").length+" – "+games.slice(0,fmt).filter(g=>g.winner==="R").length+" "+teamR+"\n";
+ const viol=violations();if(viol.length)out+="WARNING Fearless violation: "+viol.join("; ")+"\n";
+ games.slice(0,fmt).forEach((g,i)=>{if(!g.steps.length&&!g.winner&&!g.notes)return;
+  const nm=s=>(s==="B")!==g.swapped?teamB:teamR;
   const pk=s=>g.steps.filter((x,j)=>ORDER[j][0]===s&&ORDER[j][1]==="pick").join(", ")||"—";
   const bn=s=>g.steps.filter((x,j)=>ORDER[j][0]===s&&ORDER[j][1]==="ban").join(", ")||"—";
-  out+=`\nGame ${i+1}\n ${$("nameB").value} picks: ${pk("B")}\n ${$("nameB").value} bans: ${bn("B")}\n ${$("nameR").value} picks: ${pk("R")}\n ${$("nameR").value} bans: ${bn("R")}\n`;});
- if($("notes").value)out+="\nNotes: "+$("notes").value+"\n";
+  out+=`\nGame ${i+1} (blue: ${nm("B")}, red: ${nm("R")}${g.winner?", winner: "+(g.winner==="B"?teamB:teamR):""})\n ${nm("B")} picks: ${pk("B")}\n ${nm("B")} bans: ${bn("B")}\n ${nm("R")} picks: ${pk("R")}\n ${nm("R")} bans: ${bn("R")}\n`;
+  if(g.notes)out+=" Notes: "+g.notes+"\n";});
  return out;}
 $("export").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buildSummary()],{type:"text/plain"}));a.download="draftroom-series.txt";a.click();};
 $("copy").onclick=async e=>{try{await navigator.clipboard.writeText(buildSummary());e.target.textContent="Copied";setTimeout(()=>e.target.textContent="Copy summary",1600);}catch(err){e.target.textContent="Copy failed";}};
-games=Array.from({length:fmt},blank);load();render();
+load();render();
 </script></body></html>

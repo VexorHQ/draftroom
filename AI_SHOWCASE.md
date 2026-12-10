@@ -19,3 +19,13 @@
   persistence, copy-summary, draft progress bar, mobile table scroll,
   reduced-motion and aria-live turn indicator; QA screenshots
   qa-desktop.png / qa-mobile.png, demo video draftroom-demo.mp4.
+- 10 Dec 2026 update: demo video re-recorded as draftroom-demo-v2.mp4
+  (66.5 s, 1280x720, burned captions + synced narration, Fearless Bo3
+  from first ban to series export, .junie folder shown); not uploaded yet.
+  Draftroom hardened after a defect audit: symmetric fearless lock with
+  violation banner, format shrink no longer deletes hidden games,
+  confirmations on reset/clear/sample, undo+redo, keyboard focus and
+  live-region fixes, editable player pools, per-game side swap, series
+  score and per-game notes. Regression suite in tests/test_draftroom.py
+  (18 Playwright checks). Junie activation is still pending as above —
+  no Junie session is claimed.
