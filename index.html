@@ -45,7 +45,10 @@ footer{color:var(--mut);text-align:center;padding:18px;font-size:13px}
 .progress{height:8px;background:#0a1120;border-radius:99px;overflow:hidden;margin:-4px 0 12px}
 .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--gold),var(--red));transition:width .25s}
 .tablewrap{overflow-x:auto}
-@media(max-width:640px){main,section.wide{padding-left:12px;padding-right:12px}header{padding:12px}.controls{margin-left:0}h1{font-size:22px}table{min-width:620px}}
+@media(max-width:640px){main,section.wide{padding-left:12px;padding-right:12px}header{padding:12px}.controls{margin-left:0}h1{font-size:22px}
+table{table-layout:fixed;font-size:11.5px}td,th{padding:6px 3px;overflow-wrap:break-word;vertical-align:top}
+#pool th:nth-child(1){width:20%}#pool th:nth-child(2){width:16%}#pool th:nth-child(3){width:18%}#pool th:nth-child(4){width:26%}#pool th:nth-child(5){width:20%}
+.tag{padding:1px 6px;margin:1px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header>
@@ -99,15 +102,30 @@ const POOL=[["B","Top","Thanatos",["Aatrox","K'Sante","Renekton"]],["B","Jungle"
 let fmt=5,game=0,games=[blank()];
 function blank(){return{steps:[]};}
 const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CHAMP_SET=new Set(CHAMPS.map(c=>c[0]));
 function fearlessLocked(){const s=new Set();if(!$("fearless").checked)return s;
- games.forEach((g,i)=>{if(i!==game)g.steps.forEach((st,j)=>{if(ORDER[j][1]==="pick")s.add(st);});});return s;}
+ games.forEach((g,i)=>{if(i<game)g.steps.forEach((st,j)=>{if(ORDER[j][1]==="pick")s.add(st);});});return s;}
 function used(){return new Set(games[game].steps);}
 function save(){try{localStorage.setItem("draftroom",JSON.stringify({fmt,game,games,fearless:$("fearless").checked,nameB:$("nameB").value,nameR:$("nameR").value,notes:$("notes").value}));}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem("draftroom"));if(!d)return;fmt=d.fmt||5;game=d.game||0;games=d.games&&d.games.length?d.games:[blank()];$("fmt").value=fmt;$("fearless").checked=d.fearless!==false;$("nameB").value=d.nameB||"Cloud9";$("nameR").value=d.nameR||"Opponent";$("notes").value=d.notes||"";}catch(e){}}
+function cleanSteps(steps){const seen=new Set(),out=[];
+ if(!Array.isArray(steps))return out;
+ for(const st of steps){if(out.length>=20)break;
+  if(typeof st==="string"&&CHAMP_SET.has(st)&&!seen.has(st)){seen.add(st);out.push(st);}}
+ return out;}
+function load(){try{const d=JSON.parse(localStorage.getItem("draftroom"));
+ if(!d||typeof d!=="object")return;
+ fmt=[1,3,5].includes(d.fmt)?d.fmt:5;
+ games=Array.from({length:fmt},(_,i)=>({steps:cleanSteps(Array.isArray(d.games)&&d.games[i]&&d.games[i].steps)}));
+ game=Number.isInteger(d.game)?Math.min(Math.max(d.game,0),fmt-1):0;
+ $("fmt").value=fmt;$("fearless").checked=d.fearless!==false;
+ $("nameB").value=typeof d.nameB==="string"&&d.nameB?d.nameB.slice(0,60):"Cloud9";
+ $("nameR").value=typeof d.nameR==="string"&&d.nameR?d.nameR.slice(0,60):"Opponent";
+ $("notes").value=typeof d.notes==="string"?d.notes.slice(0,5000):"";}catch(e){}}
 function render(){
  const steps=games[game].steps,idx=steps.length,locked=fearlessLocked(),u=used();
  $("games").innerHTML="";for(let i=0;i<fmt;i++){const b=document.createElement("button");b.className="gbtn"+(i===game?" on":"");b.textContent="Game "+(i+1)+(games[i]&&games[i].steps.length?" ("+games[i].steps.length+"/20)":"");b.onclick=()=>{game=i;if(!games[i])games[i]=blank();render();};$("games").appendChild(b);}
- $("fearNote").textContent=$("fearless").checked?locked.size+" champions fearless-locked from other games in this series.":"Fearless mode off.";
+ $("fearNote").textContent=$("fearless").checked?locked.size+" champions fearless-locked from earlier games in this series.":"Fearless mode off.";
  $("prog").style.width=(idx/20*100)+"%"; save();
  const tb=$("turn");
  if(idx>=20){tb.textContent="Draft complete — export the summary or move to the next game.";tb.className="turnbar";}
@@ -117,31 +135,33 @@ function render(){
   const picks=steps.filter((s,j)=>ORDER[j][0]===side&&ORDER[j][1]==="pick");
   const bans=steps.filter((s,j)=>ORDER[j][0]===side&&ORDER[j][1]==="ban");
   const nextPick=idx<20&&ORDER[idx][0]===side&&ORDER[idx][1]==="pick";
-  $("picks"+side).innerHTML=ROLES.map((r,i)=>`<div class="slot ${picks[i]?"filled":""} ${nextPick&&i===picks.length?"turn":""}"><span class="role">${r.toUpperCase()}</span>${picks[i]?`<span class="champ">${picks[i]}</span>`:`<span class="empty">awaiting pick</span>`}</div>`).join("");
-  $("bans"+side).innerHTML=[0,1,2,3,4].map(i=>bans[i]?`<span class="ban">${bans[i]}</span>`:`<span class="ban emptyb">ban ${i+1}</span>`).join("");
+  $("picks"+side).innerHTML=ROLES.map((r,i)=>`<div class="slot ${picks[i]?"filled":""} ${nextPick&&i===picks.length?"turn":""}"><span class="role">PICK ${i+1}</span>${picks[i]?`<span class="champ">${esc(picks[i])}</span>`:`<span class="empty">awaiting pick</span>`}</div>`).join("");
+  $("bans"+side).innerHTML=[0,1,2,3,4].map(i=>bans[i]?`<span class="ban">${esc(bans[i])}</span>`:`<span class="ban emptyb">ban ${i+1}</span>`).join("");
  }
  const q=$("search").value.toLowerCase();
  $("grid").innerHTML="";
  CHAMPS.filter(([n,r])=>n.toLowerCase().includes(q)||r.toLowerCase().includes(q)).forEach(([n,r])=>{
   const b=document.createElement("button");b.className="cbtn"+(locked.has(n)?" fearless":"");
-  b.innerHTML=n+"<small>"+r+(locked.has(n)?" · fearless":"")+"</small>";
+  b.innerHTML=esc(n)+"<small>"+esc(r)+(locked.has(n)?" · fearless":"")+"</small>";
   b.disabled=u.has(n)||locked.has(n)||idx>=20;
   b.onclick=()=>{games[game].steps.push(n);render();};
   $("grid").appendChild(b);});
  document.querySelector("#pool tbody").innerHTML=POOL.map(([t,r,p,c])=>{
   const avail=c.filter(x=>!u.has(x)&&!locked.has(x));
-  return`<tr><td>${t==="B"?$("nameB").value:$("nameR").value}</td><td>${r}</td><td>${p}</td><td>${c.map(x=>`<span class="tag">${x}</span>`).join("")}</td><td>${avail.length?avail.join(", "):"<b style='color:var(--red)'>pool exhausted</b>"}</td></tr>`;}).join("");
+  return`<tr><td>${esc(t==="B"?$("nameB").value:$("nameR").value)}</td><td>${esc(r)}</td><td>${esc(p)}</td><td>${c.map(x=>`<span class="tag">${esc(x)}</span>`).join("")}</td><td>${avail.length?esc(avail.join(", ")):"<b style='color:var(--red)'>pool exhausted</b>"}</td></tr>`;}).join("");
 }
 $("notes").oninput=save;$("search").oninput=render;$("fearless").onchange=render;
 $("nameB").oninput=render;$("nameR").oninput=render;
-$("fmt").onchange=e=>{fmt=+e.target.value;game=0;games=Array.from({length:fmt},blank);load();render();};
+$("fmt").onchange=e=>{fmt=+e.target.value;
+ games=Array.from({length:fmt},(_,i)=>games[i]||blank());
+ game=Math.min(game,fmt-1);render();};
 $("undo").onclick=()=>{games[game].steps.pop();render();};
 $("reset").onclick=()=>{games[game]=blank();render();};
 $("clearSeries").onclick=()=>{games=Array.from({length:fmt},blank);game=0;render();};
 $("sample").onclick=()=>{
  games=Array.from({length:fmt},blank);
  games[0].steps=["Azir","Vi","Ashe","Sejuani","Rakan","Nautilus","Ahri","Orianna","Lee Sin","K'Sante","Kai'Sa","Caitlyn","Braum","Jax","Thresh","Aatrox","Lulu","Xin Zhao","Varus","Jinx"];
- if(fmt>1)games[1].steps=["Sylas","Sejuani","Varus"];
+ if(fmt>1)games[1].steps=["Sylas","Sejuani","Renekton"];
  game=fmt>1?1:0;render();};
 function buildSummary(){
  let out="DRAFTROOM SERIES SUMMARY\n"+$("nameB").value+" vs "+$("nameR").value+" · Best of "+fmt+($("fearless").checked?" · Fearless":"")+"\n";
